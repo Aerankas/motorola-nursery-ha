@@ -91,7 +91,7 @@ jobs:
         run: python3 -I trusted/scripts/fork_sonar.py stage
       - name: Analyze approved sources and wait for the quality gate
         id: scan
-        uses: SonarSource/sonarqube-scan-action@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: https://sonarcloud.io
