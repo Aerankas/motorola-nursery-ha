@@ -2,9 +2,15 @@
 
 ## Unreleased
 
-- Close a playing camera tunnel after 20 seconds without data, and bound its
-  teardown, so a camera that loses power or Wi-Fi no longer holds bridge slots
-  and blocks new viewers; document preloading for instant live view.
+## 0.8.2 — 2026-12-18
+
+- Release the connection slot after 20 seconds without data from a streaming
+  camera so new viewers can connect after a power or Wi-Fi outage.
+- Force the camera socket to close if a graceful shutdown stalls.
+- Document how to preload streams for faster live viewing.
+
+Thanks to [@steveAbratt](https://github.com/steveAbratt) for the fix, regression
+tests and preload guide in [#59](https://github.com/eduardobittencourt/motorola-nursery-ha/pull/59).
 
 ## 0.8.1 — 2026-11-11
 
