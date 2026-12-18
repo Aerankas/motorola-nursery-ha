@@ -24,7 +24,8 @@ and the incoming LAN mode do not depend on an active cloud telemetry connection.
 credential-derived tunnel handshake. It accepts the ten-byte `ok 0 dconn`
 acknowledgement and strips an optional SID echo before decoding media bytes.
 Send and receive maintain independent stateful transforms with ordering preserved.
-The initial acknowledgement and first decoded response have bounded deadlines.
+The initial acknowledgement and first decoded response have bounded deadlines,
+and an established stream closes after 20 seconds without data.
 Private loopback RTSP and HTTP listeners feed HA's FFmpeg/Stream components.
 
 ## Account and camera data

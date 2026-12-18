@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Close a playing camera tunnel after 20 seconds without data, and bound its
+  teardown, so a camera that loses power or Wi-Fi no longer holds bridge slots
+  and blocks new viewers; document preloading for instant live view.
+
 ## 0.8.1 — 2026-11-11
 
 - Add PIP1610HDCONNECT compatibility, including camera-advertised integer PTZ

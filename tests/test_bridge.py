@@ -6,7 +6,11 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 from custom_components.motorola_nursery.bridge import RtspBridge
-from custom_components.motorola_nursery.protocol import Credentials, MagicP2PTunnel
+from custom_components.motorola_nursery.protocol import (
+    Credentials,
+    MagicCipher,
+    MagicP2PTunnel,
+)
 
 
 @pytest.mark.asyncio
@@ -126,4 +130,48 @@ async def test_partial_echo_timeout_releases_bridge_slot(socket_enabled, monkeyp
         finally:
             writer.close()
             await writer.wait_closed()
+            await bridge.stop()
+
+
+async def test_new_viewer_connects_after_silent_tunnels_time_out(
+    socket_enabled, monkeypatch
+):
+    """Cameras that go quiet mid-stream give their slots back to the next viewer."""
+    monkeypatch.setattr(
+        "custom_components.motorola_nursery.protocol.STREAM_IDLE_TIMEOUT", 0.05
+    )
+    credentials = Credentials(123456, b"synthetic-device", b"test-token", "u", "p", "t")
+
+    def tunnel_sending(frame: bytes) -> MagicP2PTunnel:
+        camera_reader = asyncio.StreamReader()
+        camera_reader.feed_data(MagicCipher(credentials.magic_token).encode(frame))
+        camera_writer = Mock(
+            drain=AsyncMock(),
+            wait_closed=AsyncMock(),
+            is_closing=Mock(return_value=False),
+        )
+        return MagicP2PTunnel(camera_reader, camera_writer, credentials.magic_token)
+
+    tunnels = [tunnel_sending(b"silent") for _ in range(4)]
+    tunnels.append(tunnel_sending(b"live"))
+    errors = Mock()
+    bridge = RtspBridge("192.0.2.10", credentials, errors)
+    viewers = []
+    with patch(
+        "custom_components.motorola_nursery.bridge.MagicP2PTunnel.connect",
+        AsyncMock(side_effect=tunnels),
+    ):
+        await bridge.start()
+        try:
+            for _ in range(4):
+                viewers.append(await asyncio.open_connection("127.0.0.1", bridge.port))
+                assert await asyncio.wait_for(viewers[-1][0].read(6), 1) == b"silent"
+            viewers.append(await asyncio.open_connection("127.0.0.1", bridge.port))
+            assert await asyncio.wait_for(viewers[-1][0].read(4), 1) == b"live"
+
+            assert isinstance(errors.call_args_list[0].args[0], TimeoutError)
+        finally:
+            for _, writer in viewers:
+                writer.close()
+                await writer.wait_closed()
             await bridge.stop()

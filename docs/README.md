@@ -6,7 +6,7 @@ These guides describe the supported implementation in this checkout.
 ## User guides
 
 - [Installation](guides/installation.md): requirements, HACS, manual setup and updates.
-- [Configuration](guides/configuration.md): account/device setup and reconfiguration.
+- [Configuration](guides/configuration.md): account/device setup, reconfiguration and instant live view.
 - [Compatibility](guides/compatibility.md): tested devices and current limits.
 - [Entities and controls](guides/entities.md): available entities and capability rules.
 - [Troubleshooting](guides/troubleshooting.md): common failures and safe reports.

@@ -38,3 +38,31 @@ automatic account renewal; credentials can be refreshed manually by account setu
 
 For optional incoming LAN readings, see [local readings](local-readings.md).
 For older entity layouts, see [migration notes](migrations.md).
+
+## Instant live view
+
+Home Assistant connects to a camera when a dashboard first shows it, which takes
+several seconds. To keep a monitor ready to watch and listen to at once:
+
+1. Open each camera's entity settings (cog in its more-info dialog) and enable
+   **Preload stream**. Home Assistant then keeps the video connection open and
+   reconnects after the camera has been off.
+2. Show the camera with a card that starts with sound. Home Assistant's camera
+   cards start muted. A third-party card such as the
+   [Advanced Camera Card](https://github.com/dermotduffy/advanced-camera-card)
+   (tested with v8.3.0) can play the stream unmuted:
+
+   ```yaml
+   type: custom:advanced-camera-card
+   cameras:
+     - camera_entity: camera.nursery
+       live_provider: ha
+   live:
+     auto_play: [selected, visible]
+     auto_unmute: [selected, visible]
+     auto_mute: []
+   ```
+
+For several cameras, add one card per camera. Browsers may block unmuted
+playback until the page is tapped; the Home Assistant Companion app may not.
+Playback stops while the Companion app is in the background.

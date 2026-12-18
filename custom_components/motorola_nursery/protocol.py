@@ -16,6 +16,9 @@ from dataclasses import dataclass
 CAMERA_PORT = 77
 INTERNAL_RTSP_PORT = 6667
 CONNECT_TIMEOUT = 8
+# A playing camera sends video continuously; this much silence means it dropped
+# off without closing the connection.
+STREAM_IDLE_TIMEOUT = 20
 # Supported input sizes, not the minimum padding widths used in generate_sid.
 MIN_SID_DEVICE_LENGTH = 3
 MAX_SID_DEVICE_LENGTH = 30
@@ -345,7 +348,7 @@ class MagicP2PTunnel:
                 raise ConnectionError("Camera tunnel is closed")
             try:
                 async with asyncio.timeout(
-                    CONNECT_TIMEOUT if self._first_response else None
+                    CONNECT_TIMEOUT if self._first_response else STREAM_IDLE_TIMEOUT
                 ):
                     while encrypted := await self._reader.read(65536):
                         encrypted = self._consume_handshake_echo(encrypted)
@@ -362,11 +365,19 @@ class MagicP2PTunnel:
             except TimeoutError:
                 self._writer.close()
                 _LOGGER.debug(
-                    "Local tunnel failed: stage=first_response category=timeout"
+                    "Local tunnel failed: stage=%s category=timeout",
+                    "first_response" if self._first_response else "stream",
                 )
                 raise
 
     async def close(self) -> None:
         """Close the camera transport."""
         self._writer.close()
-        await self._writer.wait_closed()
+        try:
+            async with asyncio.timeout(CONNECT_TIMEOUT):
+                await self._writer.wait_closed()
+        except TimeoutError:
+            # A peer that stopped reading keeps unsent bytes, and the socket, alive.
+            self._writer.transport.abort()
+        except OSError:
+            pass

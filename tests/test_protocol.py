@@ -351,7 +351,7 @@ async def test_first_response_timeout(monkeypatch, caplog, local_credentials, st
 async def test_first_response_deadline_does_not_limit_established_stream(
     monkeypatch, local_credentials
 ):
-    """Only the first decoded data has a deadline; later stream pauses work."""
+    """The first-response deadline does not apply to later stream pauses."""
     reader = asyncio.StreamReader()
     writer = Mock(
         drain=AsyncMock(), wait_closed=AsyncMock(), is_closing=Mock(return_value=False)
@@ -375,6 +375,53 @@ async def test_first_response_deadline_does_not_limit_established_stream(
     await feeder
     writer.close.assert_not_called()
     await tunnel.close()
+
+
+async def test_silent_established_stream_times_out(
+    monkeypatch, caplog, local_credentials
+):
+    """A camera that stops sending mid-stream cannot hold a bridge slot forever."""
+    caplog.set_level(logging.DEBUG, logger=protocol.__name__)
+    reader = asyncio.StreamReader()
+    writer = Mock(
+        drain=AsyncMock(), wait_closed=AsyncMock(), is_closing=Mock(return_value=False)
+    )
+    encoder = protocol.MagicCipher(local_credentials.magic_token)
+    reader.feed_data(b"ok 0 dconn" + encoder.encode(b"first"))
+    monkeypatch.setattr(protocol, "STREAM_IDLE_TIMEOUT", 0.02)
+    monkeypatch.setattr(
+        asyncio, "open_connection", AsyncMock(return_value=(reader, writer))
+    )
+    tunnel = await protocol.MagicP2PTunnel.connect("private-host", local_credentials)
+    assert await tunnel.receive() == b"first"
+    async with asyncio.timeout(1):
+        with pytest.raises(TimeoutError):
+            await tunnel.receive()
+    writer.close.assert_called_once()
+    assert "stage=stream category=timeout" in caplog.text
+    await tunnel.close()
+
+
+async def test_close_does_not_wait_forever_for_a_dead_camera(
+    monkeypatch, local_credentials
+):
+    """Teardown is bounded when a vanished camera never acknowledges the close."""
+    reader = asyncio.StreamReader()
+    reader.feed_data(b"ok 0 dconn")
+    writer = Mock(
+        drain=AsyncMock(),
+        wait_closed=AsyncMock(side_effect=asyncio.Event().wait),
+        is_closing=Mock(return_value=False),
+    )
+    monkeypatch.setattr(protocol, "CONNECT_TIMEOUT", 0.02)
+    monkeypatch.setattr(
+        asyncio, "open_connection", AsyncMock(return_value=(reader, writer))
+    )
+    tunnel = await protocol.MagicP2PTunnel.connect("private-host", local_credentials)
+    async with asyncio.timeout(1):
+        await tunnel.close()
+    writer.close.assert_called_once()
+    writer.transport.abort.assert_called_once()
 
 
 @pytest.mark.parametrize(
