@@ -57,8 +57,10 @@ class MotorolaTelemetryCoordinator(DataUpdateCoordinator[TelemetryData]):
         try:
             # Read current credentials after any video-driven credential renewal.
             data = await self.client.async_read(self._credentials())
-        except (TelemetryError, ValueError, KeyError):
-            raise UpdateFailed("Camera telemetry unavailable") from None
+        except (TelemetryError, ValueError, KeyError) as err:
+            raise UpdateFailed(
+                f"Camera telemetry unavailable ({self.entry.title}: {type(err).__name__}: {err})"
+            ) from None
         if playlist_supported(data):
             data = replace(data, songs=self.data.songs if self.data else None)
             if self._playlist_task is None or self._playlist_task.done():
